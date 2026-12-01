@@ -7,6 +7,8 @@ What a magical time of the year!
 
 My AoC 2026 solutions in GO, again.
 
+**This repo is AI-free!** That's the whole point of Advent Of Code - Using AI for Advent of code is like **bringing a forklift to the gym** - so here I **think** again for myself!
+
 ## Run problems
 
 All problems can be run by its day index, e.g:
