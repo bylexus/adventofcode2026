@@ -41,15 +41,29 @@ func (d *Day04) Setup() {
 //
 // for problem 2, this does not work...
 // after some guessing, I found out that it is waaaaay simpler:
+// cut the barcode in equal length parts (e.g. start with len 1, then len 2, then len 3 per part),
+// and lay them "on top" (create a layer of parts). if any overlayed char conflicts, it cannot be repeated.
+// e.g.:
+// barcode: "abc???a???b???c", split in parts of len = 3:
+// abc
+// ???
+// a??
+// ?b?
+// ??c
+// all those parts can be layered on top of each other, and do not conflict, while:
+// barcode: aaaaac, in parts of len = 3:
+// aaa
+// aac
+// CANNOT be overlayed: the chars in pos 3 (a, c) cannot be in the same position.
 func (d *Day04) SolveProblem1() {
 	for _, barcode := range d.barcodes {
-		d.s1 += d.minSeqence(barcode)
+		d.s1 += d.minSequence(barcode)
 	}
 }
 
 func (d *Day04) SolveProblem2() {
 	barcode := strings.Join(d.barcodes, "")
-	d.s2 = d.minSeqence(barcode)
+	d.s2 = d.minSequence(barcode)
 }
 
 func (d *Day04) Solution1() string {
@@ -89,7 +103,7 @@ func (d *Day04) checkIfSequenceCanBeRepeated(barcode string, p int) bool {
 }
 
 // finds the min length of the sequence that can be repeated
-func (d *Day04) minSeqence(barcode string) int {
+func (d *Day04) minSequence(barcode string) int {
 	for p := 1; p < len(barcode); p++ {
 		if d.checkIfSequenceCanBeRepeated(barcode, p) {
 			return p
