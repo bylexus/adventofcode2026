@@ -37,14 +37,15 @@ func (d *Day03) Setup() {
 
 func (d *Day03) SolveProblem1() {
 	squares := 0
+	width := len(d.forrest[0])
 	// for each '#', which is the top-left corner of a square,
 	// we test all possible square widths and rotations:
-	for y := 0; y < len(d.forrest)-1; y++ {
-		for x := 0; x < len(d.forrest[0])-1; x++ {
+	for y := 0; y < d.maxY; y++ {
+		for x := 0; x < d.maxX; x++ {
 			if d.forrest[y][x] != '#' {
 				continue
 			}
-			for x2 := x + 1; x2 < x+len(d.forrest[0]); x2++ {
+			for x2 := x + 1; x2 < x+width; x2++ {
 				sideLen := x2 - x
 				if d.hasSquareCorners(x, y, sideLen, sideLen) {
 					squares++
@@ -57,14 +58,17 @@ func (d *Day03) SolveProblem1() {
 
 func (d *Day03) SolveProblem2() {
 	squares := 0
+	width := len(d.forrest[0])
 	// for each '#', which is the top-left corner of a square,
 	// we test all possible square widths and rotations:
-	for y := 0; y < len(d.forrest)-1; y++ {
-		for x := 0; x < len(d.forrest[0])-1; x++ {
+	for y := 0; y < d.maxY; y++ {
+		for x := 0; x < d.maxX; x++ {
 			if d.forrest[y][x] != '#' {
 				continue
 			}
-			for x2 := x + 1; x2 < x+len(d.forrest[0]); x2++ {
+			// form all possible squares from the start x/y, max as wide as the field,
+			// and test them including all rotated versions:
+			for x2 := x + 1; x2 < x+width; x2++ {
 				sideLen := x2 - x
 				// rotation: we do a "manhattan rotation": a side with length 4 is "rotated" by
 				// moving the corner one left, down:
@@ -86,7 +90,9 @@ func (d *Day03) SolveProblem2() {
 				// #
 				// here, "rotateAfter" means:
 				// for an edge of length n, do x steps, then AFTER that step, rotate 90° and go (n-x) steps in that direction.
-				for rotateAfter := x2 - x; rotateAfter > 0; rotateAfter-- {
+
+				// this loop forms the manhattan-rotated versions of the actual square:
+				for rotateAfter := sideLen; rotateAfter > 0; rotateAfter-- {
 					if d.hasSquareCorners(x, y, sideLen, rotateAfter) {
 						squares++
 					}
@@ -111,30 +117,30 @@ func (d *Day03) hasSquareCorners(x, y, sideLen int, rotateAfter int) bool {
 	dir1Len := rotateAfter
 	dir2Len := sideLen - rotateAfter
 
-	tl := lib.NewCoord2D(x, y)
-	tr := lib.NewCoord2D(tl.X+dir1Len, tl.Y+dir2Len)
-	br := lib.NewCoord2D(tr.X-dir2Len, tr.Y+dir1Len)
-	bl := lib.NewCoord2D(br.X-dir1Len, br.Y-dir2Len)
+	tlX := x
+	tlY := y
+	trX := tlX + dir1Len
+	trY := tlY + dir2Len
+	brX := trX - dir2Len
+	brY := trY + dir1Len
+	blX := brX - dir1Len
+	blY := brY - dir2Len
 
 	// out-of-bounds check:
-	if tl.X < 0 || tl.X > d.maxX || tl.Y < 0 || tl.Y > d.maxY {
+	if trX < 0 || trX > d.maxX || trY < 0 || trY > d.maxY {
 		return false
 	}
-	if tr.X < 0 || tr.X > d.maxX || tr.Y < 0 || tr.Y > d.maxY {
+	if brX < 0 || brX > d.maxX || brY < 0 || brY > d.maxY {
 		return false
 	}
-	if br.X < 0 || br.X > d.maxX || br.Y < 0 || br.Y > d.maxY {
-		return false
-	}
-	if bl.X < 0 || bl.X > d.maxX || bl.Y < 0 || bl.Y > d.maxY {
+	if blX < 0 || blX > d.maxX || blY < 0 || blY > d.maxY {
 		return false
 	}
 
 	// check if all 4 corners of the (rotated) square are #:
-	if d.forrest[tl.Y][tl.X] == '#' &&
-		d.forrest[tr.Y][tr.X] == '#' &&
-		d.forrest[bl.Y][bl.X] == '#' &&
-		d.forrest[br.Y][br.X] == '#' {
+	if d.forrest[trY][trX] == '#' &&
+		d.forrest[blY][blX] == '#' &&
+		d.forrest[brY][brX] == '#' {
 		return true
 	}
 	return false
