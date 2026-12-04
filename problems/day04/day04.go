@@ -2,7 +2,6 @@ package day04
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"alexi.ch/aoc/2026/lib"
@@ -35,53 +34,22 @@ func (d *Day04) Setup() {
 }
 
 // Idea:
+// First approach: Works, but only for Problem 1:
 // for each barcode, we try repeating 1, then 2, then 3.... chars and check if it matches.
 // from the chars, some of them may be placeholders, so all permutations of that sequence is needed.
 // so we need an algorithm that generates all permutations of a given string (e.g. 'r?v??'), by keeping the fixed entries).
+//
+// for problem 2, this does not work...
+// after some guessing, I found out that it is waaaaay simpler:
 func (d *Day04) SolveProblem1() {
-	d.s1 = 0
-outer:
 	for _, barcode := range d.barcodes {
-		// fmt.Printf("Working on barcode: %s\n", barcode)
-		for subLen := 0; subLen < len(barcode); subLen++ {
-			sub := barcode[:subLen+1]
-			// sub is the part we try to repeat - we need all permutations of that part.
-			perms := d.createPermutations(sub)
-			// now, for all permutations: repeat as long as the barcode is long,
-			// test for a match. If we have a match, we do not need to go any further for this barcode.
-			// fmt.Printf("%#v\n", perms)
-			for _, perm := range perms {
-				repeat := len(barcode)/len(perm) + 1
-				teststr := strings.Repeat(perm, repeat)
-				// fmt.Printf("repeating %s: %s\n", perm, teststr)
-				// fmt.Printf("cut: %s == %s\n", barcode, teststr[:len(barcode)])
-
-				if d.isEqual(barcode, teststr[:len(barcode)]) {
-					// fmt.Printf("For barcode %s: found shortest pattern: %s\n", barcode, perm)
-					d.s1 += len(perm)
-					continue outer
-				}
-			}
-		}
+		d.s1 += d.minSeqence(barcode)
 	}
-	// perms := d.createPermutations("??abc?")
-	// // perms := d.createPermutations("abcabc")
-}
-
-func (d *Day04) isEqual(str1, str2 string) bool {
-	if len(str1) != len(str2) {
-		return false
-	}
-	for i := 0; i < len(str1); i++ {
-		if str1[i] != '?' && str2[i] != '?' && str1[i] != str2[i] {
-			return false
-		}
-	}
-	return true
 }
 
 func (d *Day04) SolveProblem2() {
-	d.s2 = 0
+	barcode := strings.Join(d.barcodes, "")
+	d.s2 = d.minSeqence(barcode)
 }
 
 func (d *Day04) Solution1() string {
@@ -92,54 +60,40 @@ func (d *Day04) Solution2() string {
 	return fmt.Sprintf("%d", d.s2)
 }
 
-func (d *Day04) createPermutations(sub string) []string {
-	// else, create them
-	perms := permutations([]string{"r", "o", "y", "g", "b", "v"}, sub)
-
-	return perms
-}
-
-var createdPermutations = make(map[string][]string)
-
-// Returns all permutations of a given set of values, for a given length.
-// For example all combinations of "A" and "B" for a given length of 3 (e.g. "AAA", "ABA" etc.)
-// --> with a twist: the "mask" defines the length of the given permutations, with some fixed entries:
-// e.g. mask :) '??foo???' --> only the chars with the '?' are being permuted - 'foo' always stays as-is.
+// calcs if a sequence of length p can be repeated:
+// we 'split' the barcode in parts of len p, and check if all those
+// parts can be "overlayed" onto each other without conflict.
 //
-// Example:
-//
-//	perms := Permutations([]string{"A", "B"}, "???ab??")
-//	// -> [["A", "A", "A"], ["A", "A", "B"], ["A", "B", "A"], ["A", "B", "B"], ["B", "A", "A"], ["B", "A", "B"], ["B", "B", "A"], ["B", "B", "B"]]
-func permutations(values []string, mask string) []string {
-	// we have it in memory already, return it:
-	if perms, ok := createdPermutations[mask]; ok {
-		return perms
-	}
-
-	res := make([]string, 0)
-	length := len(mask)
-	if length <= 0 {
-		return res
-	}
-
-	singlePerms := make([]string, 0)
-	if mask[0] == '?' {
-		singlePerms = slices.Concat(singlePerms, values)
-	} else {
-		singlePerms = []string{string(mask[0])}
-	}
-
-	if length == 1 {
-		res = append(res, singlePerms...)
-	} else {
-		prevPerms := permutations(values, mask[1:])
-		for _, perm := range singlePerms {
-			for _, prevPerm := range prevPerms {
-				newPerm := perm + prevPerm
-				res = append(res, newPerm)
+// ??bg?v??  can be repeated after 4 chars:
+// ??bg <-- part 1, len 4
+// ?v?? <-- part 2, len 4
+// no conflict on the parts, so works!
+func (d *Day04) checkIfSequenceCanBeRepeated(barcode string, p int) bool {
+	overlayBuffer := make([]rune, p)
+	parts := lib.CutIntoPartsOfLen(barcode, p)
+	for _, part := range parts {
+		for i, entry := range part {
+			if entry == '?' {
+				continue
+			}
+			if overlayBuffer[i] == 0 {
+				overlayBuffer[i] = entry
+			} else {
+				if overlayBuffer[i] != entry {
+					return false
+				}
 			}
 		}
 	}
+	return true
+}
 
-	return res
+// finds the min length of the sequence that can be repeated
+func (d *Day04) minSeqence(barcode string) int {
+	for p := 1; p < len(barcode); p++ {
+		if d.checkIfSequenceCanBeRepeated(barcode, p) {
+			return p
+		}
+	}
+	return len(barcode)
 }
