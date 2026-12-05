@@ -12,74 +12,86 @@ import (
 )
 
 type Button interface {
-	apply(nr string) string
+	apply(nr int) int
 }
 
 // [A] btn: Append A: 4 [3] --> 43
 type PlainNrBtn struct {
-	nr string
+	nr int
 }
 
-func (b *PlainNrBtn) apply(nr string) string {
-	if nr == "0" {
+func (b *PlainNrBtn) apply(nr int) int {
+	if nr == 0 {
 		return b.nr
 	}
-	return nr + b.nr
+	return 10*nr + b.nr
 }
 
 // [*A]: Multiply with A
 type MultBtn struct {
-	nr string
+	nr int
 }
 
-func (b *MultBtn) apply(nr string) string {
-	if nr == "0" {
+func (b *MultBtn) apply(nr int) int {
+	if nr == 0 {
 		return nr
 	}
-	return strconv.FormatInt(int64(lib.StrToInt(b.nr)*lib.StrToInt(nr)), 10)
+	return b.nr * nr
 }
 
 // [/A]: Div with A (integer, round down)
 type DivBtn struct {
-	nr string
+	nr int
 }
 
-func (b *DivBtn) apply(nr string) string {
-	if nr == "0" {
+func (b *DivBtn) apply(nr int) int {
+	if nr == 0 {
 		return nr
 	}
-	return strconv.FormatInt(int64(lib.StrToInt(nr)/lib.StrToInt(b.nr)), 10)
+	return nr / b.nr
 }
 
 // [A->B] Swap all A's with Bs
 type SwapBtn struct {
-	nrA, nrB string
+	nrA, nrB   int
+	strA, strB string
 }
 
-func (b *SwapBtn) apply(nr string) string {
-	return strings.ReplaceAll(nr, b.nrA, b.nrB)
+func (b *SwapBtn) getAStr() string {
+	if b.strA == "" {
+		b.strA = strconv.FormatInt(int64(b.nrA), 10)
+	}
+	return b.strA
+}
+
+func (b *SwapBtn) getBStr() string {
+	if b.strB == "" {
+		b.strB = strconv.FormatInt(int64(b.nrB), 10)
+	}
+	return b.strB
+}
+
+func (b *SwapBtn) apply(nr int) int {
+	s := strconv.FormatInt(int64(nr), 10)
+	return lib.StrToInt(strings.ReplaceAll(s, b.getAStr(), b.getBStr()))
 }
 
 // [oct] --> converts nr to ocal value: 12 --> 14
 type OctBtn struct {
 }
 
-func (b *OctBtn) apply(nr string) string {
-	return strconv.FormatInt(int64(lib.StrToInt(nr)), 8)
+func (b *OctBtn) apply(nr int) int {
+	return lib.StrToInt(strconv.FormatInt(int64(nr), 8))
 }
 
 // [bksp] Backspace
 type BkspBtn struct{}
 
-func (b *BkspBtn) apply(nr string) string {
-	if nr == "0" {
+func (b *BkspBtn) apply(nr int) int {
+	if nr == 0 {
 		return nr
 	}
-	nr = nr[:len(nr)-1]
-	if len(nr) == 0 {
-		return "0"
-	}
-	return nr
+	return nr / 10
 }
 
 type Day05 struct {
@@ -115,10 +127,9 @@ func (d *Day05) SolveProblem1() {
 			// apply each btn to the input nr: If it is a different output than the input, add it to the solutions:
 			// then, the solutions become the new input nrs for the next round
 			for _, btn := range d.buttons {
-				inputStr := strconv.FormatInt(int64(inputNr), 10)
-				output := btn.apply(inputStr)
-				if output != inputStr {
-					solutions[lib.StrToInt(output)] = struct{}{}
+				output := btn.apply(inputNr)
+				if output != inputNr {
+					solutions[output] = struct{}{}
 				}
 			}
 		}
@@ -129,21 +140,21 @@ func (d *Day05) SolveProblem1() {
 }
 
 func (d *Day05) SolveProblem2() {
-	solutions := make(map[string]struct{}, 0)
-	nextRound := []string{"0"}
+	solutions := make(map[int]struct{}, 0)
+	nextRound := []int{0}
 
 	// make rounds as long as a round emits new numbers:
 	for len(nextRound) > 0 {
 		// in each round: go through all already collected solution numbers, process them:
 		process := slices.Clone(nextRound)
-		nextRound = []string{}
-		for _, inputStr := range process {
+		nextRound = []int{}
+		for _, inputNr := range process {
 			// apply each btn to the input nr: If it is a different output than the input, and if it is not already
 			// in the solutions, AND it is less than 10000, then add it to the solutions.
 			// The solutions become the inputs for the next round. We loop as long as we did some work:
 			for _, btn := range d.buttons {
-				output := btn.apply(inputStr)
-				if _, inMap := solutions[output]; !inMap && output != inputStr && len(output) <= 4 {
+				output := btn.apply(inputNr)
+				if _, inMap := solutions[output]; !inMap && output != inputNr && output < 10000 {
 					solutions[output] = struct{}{}
 					nextRound = append(nextRound, output)
 				}
@@ -151,8 +162,7 @@ func (d *Day05) SolveProblem2() {
 		}
 	}
 	s := slices.Collect(maps.Keys(solutions))
-	nrs := lib.Map(&s, lib.StrToInt)
-	d.s2 = lib.Sum(nrs)
+	d.s2 = lib.Sum(s)
 }
 
 func (d *Day05) Solution1() string {
@@ -169,7 +179,7 @@ func (d *Day05) parseInput(input string) {
 	plainBtns := plainNrBtnMatcher.FindAllStringSubmatch(input, -1)
 	// fmt.Printf("%#v\n", plainBtns)
 	for _, btn := range plainBtns {
-		d.buttons = append(d.buttons, &PlainNrBtn{nr: btn[1]})
+		d.buttons = append(d.buttons, &PlainNrBtn{nr: lib.StrToInt(btn[1])})
 	}
 
 	// [*A] matcher
@@ -177,7 +187,7 @@ func (d *Day05) parseInput(input string) {
 	multBtns := multBtnMatcher.FindAllStringSubmatch(input, -1)
 	// fmt.Printf("%#v\n", multBtns)
 	for _, btn := range multBtns {
-		d.buttons = append(d.buttons, &MultBtn{nr: btn[1]})
+		d.buttons = append(d.buttons, &MultBtn{nr: lib.StrToInt(btn[1])})
 	}
 
 	// [/A] matcher
@@ -185,7 +195,7 @@ func (d *Day05) parseInput(input string) {
 	divBtns := divBtnMatcher.FindAllStringSubmatch(input, -1)
 	// fmt.Printf("%#v\n", divBtns)
 	for _, btn := range divBtns {
-		d.buttons = append(d.buttons, &DivBtn{nr: btn[1]})
+		d.buttons = append(d.buttons, &DivBtn{nr: lib.StrToInt(btn[1])})
 	}
 
 	// [A->B] matcher
@@ -193,7 +203,7 @@ func (d *Day05) parseInput(input string) {
 	swapBtns := swapBtnMatcher.FindAllStringSubmatch(input, -1)
 	// fmt.Printf("%#v\n", swapBtns)
 	for _, btn := range swapBtns {
-		d.buttons = append(d.buttons, &SwapBtn{nrA: btn[1], nrB: btn[2]})
+		d.buttons = append(d.buttons, &SwapBtn{nrA: lib.StrToInt(btn[1]), nrB: lib.StrToInt(btn[2])})
 	}
 
 	// [oct] matcher
