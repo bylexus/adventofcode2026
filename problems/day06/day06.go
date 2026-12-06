@@ -9,10 +9,7 @@ import (
 	"alexi.ch/aoc/2026/lib"
 )
 
-type Field struct {
-	width int
-	nodes map[int]*Node
-}
+type Field map[int]*Node
 
 type Node struct {
 	id         int
@@ -28,7 +25,7 @@ type Day06 struct {
 }
 
 func New() Day06 {
-	return Day06{s1: 0, s2: "", field: Field{nodes: make(map[int]*Node)}}
+	return Day06{s1: 0, s2: "", field: make(Field)}
 }
 
 func (d *Day06) Title() string {
@@ -55,7 +52,7 @@ func (d *Day06) Setup() {
 
 func (d *Day06) createNodes(nodeId int, neighbours []int, processNeighbours bool) {
 	// Process new or existing node:
-	node, ok := d.field.nodes[nodeId]
+	node, ok := d.field[nodeId]
 	if !ok {
 		node = &Node{id: nodeId, neighbours: neighbours}
 	} else {
@@ -63,7 +60,7 @@ func (d *Day06) createNodes(nodeId int, neighbours []int, processNeighbours bool
 		slices.Sort(node.neighbours)
 		node.neighbours = slices.Compact(node.neighbours)
 	}
-	d.field.nodes[nodeId] = node
+	d.field[nodeId] = node
 
 	// process neighbours, too, to create the other direction's connection:
 	if processNeighbours {
@@ -87,8 +84,8 @@ func (d *Day06) SolveProblem1() {
 	found := make([]int, 0)
 
 	for len(found) != 1 {
-		for k := range d.field.nodes {
-			node := d.field.nodes[k]
+		for k := range d.field {
+			node := d.field[k]
 			if node.visited == true {
 				continue
 			}
@@ -101,7 +98,7 @@ func (d *Day06) SolveProblem1() {
 			break
 		}
 		for _, n := range found {
-			d.field.nodes[n].visited = true
+			d.field[n].visited = true
 		}
 		found = []int{}
 	}
@@ -109,14 +106,14 @@ func (d *Day06) SolveProblem1() {
 }
 
 func (d *Day06) resetNodes() {
-	for _, n := range d.field.nodes {
+	for _, n := range d.field {
 		n.visited = false
 	}
 }
 
 func (d *Day06) findCornerNodes() []int {
 	res := []int{}
-	for k, n := range d.field.nodes {
+	for k, n := range d.field {
 		if len(n.neighbours) == 2 {
 			res = append(res, k)
 		}
@@ -130,7 +127,7 @@ func (d *Day06) findCornerNodes() []int {
 func (d *Day06) visitedNeighbours(node *Node) []*Node {
 	res := make([]*Node, 0)
 	for _, nId := range node.neighbours {
-		nNode := d.field.nodes[nId]
+		nNode := d.field[nId]
 		if nNode.visited {
 			res = append(res, nNode)
 		}
@@ -141,7 +138,7 @@ func (d *Day06) visitedNeighbours(node *Node) []*Node {
 func (d *Day06) unvisitedNeighbours(node *Node) []*Node {
 	res := make([]*Node, 0)
 	for _, nId := range node.neighbours {
-		nNode := d.field.nodes[nId]
+		nNode := d.field[nId]
 		if !nNode.visited {
 			res = append(res, nNode)
 		}
@@ -218,10 +215,10 @@ outer:
 	for _, cornerNode := range cornerNodes {
 		// try both possible sets of start coords for the first 2 neighbours:
 		for _, startCoords := range startCoordPossibilities {
-			startNode := d.field.nodes[cornerNode]
+			startNode := d.field[cornerNode]
 			// n1, n2 are the 2 nodes adjacent to the start node (right, bottom node)
-			n1 := d.field.nodes[startNode.neighbours[0]]
-			n2 := d.field.nodes[startNode.neighbours[1]]
+			n1 := d.field[startNode.neighbours[0]]
+			n2 := d.field[startNode.neighbours[1]]
 			d.resetNodes()
 
 			// the start node is coord 0/0 (this is offset from the solution, see below)
@@ -262,9 +259,9 @@ outer:
 			d31 := knownCoords[0].Sub(knownCoords[2])
 
 			// our known nodes #1,2,3, but with 0-based coordinates:
-			testN1 := d.field.nodes[1]
-			testN2 := d.field.nodes[2]
-			testN3 := d.field.nodes[3]
+			testN1 := d.field[1]
+			testN2 := d.field[2]
+			testN3 := d.field[3]
 
 			// we add the known distances to each known node, and check if they lead to each other:
 			// n1 + d12 --> must be same point as d2's coords. (then same for n2 -> n3, n3 -> n1):
@@ -273,7 +270,7 @@ outer:
 				testN3.coords.Add(d31) == testN1.coords {
 				// yes, we found a solution!
 				// now we have to offset the 0-based coords to the target's coordinate system:
-				solutionNode := d.field.nodes[solutionNodeId]
+				solutionNode := d.field[solutionNodeId]
 				offsetCoords := knownCoords[0].Sub(testN1.coords)
 				solutionCoords := offsetCoords.Add(solutionNode.coords)
 				// fmt.Printf("Solution node %d: %#v\n", solutionNodeId, solutionCoords)
