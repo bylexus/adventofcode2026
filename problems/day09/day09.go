@@ -13,6 +13,7 @@ type Day09 struct {
 	s2            int
 	board         [][]rune
 	width, height int
+	nrOfObstacles int
 }
 
 const (
@@ -83,6 +84,17 @@ var traceMS = map[rune]int{
 	'J': 13,
 }
 
+// maps a trace to its two connection offsets {dx, dy}:
+// e.g. 'F' connects to the right (+1, 0) and down (0, +1)
+var traceConnections = map[rune][2][2]int{
+	'|': {{0, -1}, {0, 1}},
+	'-': {{-1, 0}, {1, 0}},
+	'F': {{1, 0}, {0, 1}},
+	'7': {{-1, 0}, {0, 1}},
+	'L': {{0, -1}, {1, 0}},
+	'J': {{0, -1}, {-1, 0}},
+}
+
 func New() Day09 {
 	return Day09{s1: 0, s2: 0, board: make([][]rune, 0)}
 }
@@ -99,6 +111,10 @@ func (d *Day09) Setup() {
 		if len(strings.TrimSpace(line)) > 0 {
 			lineArr := make([]rune, 0)
 			for _, r := range line {
+				if r == '#' {
+					// count nr of obstacles, needed in solution 2
+					d.nrOfObstacles++
+				}
 				lineArr = append(lineArr, r)
 			}
 			d.board = append(d.board, lineArr)
@@ -155,6 +171,10 @@ func (d *Day09) SolveProblem1() {
 // -- later --
 // OK, my assumption WAS wrong: My backtracking algorithm works, BUT there ARE solutions that produce multiple closed pipes.....
 // So I guess I have to implement a "detect a close loop" algorithm, too...
+//
+// -- later --
+// ok, so we detect a loop by "walking back" from where I came - if I come back to where I started, I have a loop. If this loop
+// matches the nr of grid entries WITHOUT the '#', then I get a solution.
 func (d *Day09) SolveProblem2() {
 	res := d.recursiveBacktrackFill(0)
 	fmt.Printf("Result: %b\n", res)
@@ -287,6 +307,12 @@ func (d *Day09) recursiveBacktrackFill(pos int) bool {
 	for _, t := range traces {
 		if d.checkNeighbourValidity(x, y, t) {
 			d.board[y][x] = t
+			// if this trace closes a loop, it must be THE loop that contains all traces,
+			// else it is not valid:
+			loopLen := d.loopLen(x, y)
+			if loopLen > 0 && loopLen != d.width*d.height-d.nrOfObstacles {
+				continue
+			}
 			// now, ask ahead, if this works down below:
 			if d.recursiveBacktrackFill(pos + 1) {
 				return true
@@ -295,4 +321,30 @@ func (d *Day09) recursiveBacktrackFill(pos int) bool {
 	}
 	d.board[y][x] = '.'
 	return false
+}
+
+// walks along the traces, starting at (x,y). If the walk comes back to (x,y), the trace
+// at (x,y) is part of a closed loop: the loop length is returned.
+// If the walk ends on a damaged trace ('.') or an obstacle / the border ('#'),
+// there is no closed loop: 0 is returned.
+func (d *Day09) loopLen(x, y int) int {
+	prevX, prevY := x, y
+	start := traceConnections[d.board[y][x]][0]
+	actX, actY := x+start[0], y+start[1]
+	length := 1
+	for actX != x || actY != y {
+		t := d.getTrace(actX, actY)
+		if t == '.' || t == '#' {
+			return 0
+		}
+		length++
+		// take the connection that does NOT lead back to where we came from:
+		conn := traceConnections[t]
+		nextX, nextY := actX+conn[0][0], actY+conn[0][1]
+		if nextX == prevX && nextY == prevY {
+			nextX, nextY = actX+conn[1][0], actY+conn[1][1]
+		}
+		prevX, prevY, actX, actY = actX, actY, nextX, nextY
+	}
+	return length
 }
