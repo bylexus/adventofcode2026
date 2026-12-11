@@ -3,14 +3,16 @@ package day09
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"alexi.ch/aoc/2026/lib"
 )
 
 type Day09 struct {
-	s1    int
-	s2    int
-	board [][]rune
+	s1            int
+	s2            int
+	board         [][]rune
+	width, height int
 }
 
 const (
@@ -94,12 +96,16 @@ func (d *Day09) Setup() {
 	// var lines = lib.ReadLines("data/09-test-data2.txt")
 	var lines = lib.ReadLines("data/09-data.txt")
 	for _, line := range lines {
-		lineArr := make([]rune, 0)
-		for _, r := range line {
-			lineArr = append(lineArr, r)
+		if len(strings.TrimSpace(line)) > 0 {
+			lineArr := make([]rune, 0)
+			for _, r := range line {
+				lineArr = append(lineArr, r)
+			}
+			d.board = append(d.board, lineArr)
 		}
-		d.board = append(d.board, lineArr)
 	}
+	d.height = len(d.board)
+	d.width = len(d.board[0])
 	// fmt.Printf("%v\n", d.numbers)
 }
 
@@ -131,8 +137,29 @@ func (d *Day09) SolveProblem1() {
 	d.s1 = d.calcPrintTime()
 }
 
+// Solution 2 is based on solution 1 - we go from there.
+// I assume that there is only one possible solution, where the whole grid can be filled with exactly one pattern of
+// traces (pipes) - no multiple solutions possible. So under this assumption, I try the following:
+//
+// recursive fill-and-backtrack:
+// starting from the top left corner of the board, I do the following:
+//   - find the next open spot (.)
+//   - find the possible traces
+//   - set a trace, and check the NEXT board value by recursively to the same thing
+//   - if no trace (pipe) is possible, or if the recursive call came back with false, unset the trace (back to "."),
+//     try the next possible trace
+//   - ... until the recursive call comes back true!
+//
+// I **HOPE** this is the right way...
+//
+// -- later --
+// OK, my assumption WAS wrong: My backtracking algorithm works, BUT there ARE solutions that produce multiple closed pipes.....
+// So I guess I have to implement a "detect a close loop" algorithm, too...
 func (d *Day09) SolveProblem2() {
-	d.s2 = 0
+	res := d.recursiveBacktrackFill(0)
+	fmt.Printf("Result: %b\n", res)
+	d.printBoard()
+	d.s2 = d.calcPrintTime()
 }
 
 func (d *Day09) Solution1() string {
@@ -146,7 +173,25 @@ func (d *Day09) Solution2() string {
 func (d *Day09) printBoard() {
 	for y := 0; y < len(d.board); y++ {
 		for x := 0; x < len(d.board[y]); x++ {
-			fmt.Printf("%s", string(d.board[y][x]))
+			r := d.board[y][x]
+			switch r {
+			case 'F':
+				r = '┌'
+			case 'L':
+				r = '└'
+			case '7':
+				r = '┐'
+			case 'J':
+				r = '┘'
+			case '-':
+				r = '─'
+			case '|':
+				r = '│'
+			case '#':
+				r = '▩'
+			}
+
+			fmt.Printf("%s", string(r))
 		}
 		fmt.Println()
 	}
@@ -222,4 +267,32 @@ func (d *Day09) calcPrintTime() int {
 		}
 	}
 	return sum
+}
+
+func (d *Day09) recursiveBacktrackFill(pos int) bool {
+	x := pos % d.width
+	y := pos / d.width
+	if y >= d.height {
+		// we're done, and we return true to indicate "all good here"
+		return true
+	}
+
+	orig := d.board[y][x]
+	// if we're on a fixed tile aready, we skip ahead:
+	if orig != '.' {
+		return d.recursiveBacktrackFill(pos + 1)
+	}
+
+	// try all traces, process the ones that can be set in the actual position:
+	for _, t := range traces {
+		if d.checkNeighbourValidity(x, y, t) {
+			d.board[y][x] = t
+			// now, ask ahead, if this works down below:
+			if d.recursiveBacktrackFill(pos + 1) {
+				return true
+			}
+		}
+	}
+	d.board[y][x] = '.'
+	return false
 }
