@@ -178,7 +178,7 @@ func (d *Day09) SolveProblem1() {
 func (d *Day09) SolveProblem2() {
 	res := d.recursiveBacktrackFill(0)
 	fmt.Printf("Result: %b\n", res)
-	d.printBoard()
+	// d.printBoard()
 	d.s2 = d.calcPrintTime()
 }
 
