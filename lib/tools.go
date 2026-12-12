@@ -3,6 +3,7 @@ package lib
 import (
 	"bufio"
 	"errors"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -246,4 +247,12 @@ func RemoveItem[T comparable](slice []T, item T) []T {
 		}
 	}
 	return newSlice
+}
+
+func Unique[T comparable](slice []T) []T {
+	uMap := map[T]struct{}{}
+	for _, t := range slice {
+		uMap[t] = struct{}{}
+	}
+	return slices.Collect(maps.Keys(uMap))
 }
