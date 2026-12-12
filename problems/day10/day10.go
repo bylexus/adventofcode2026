@@ -91,38 +91,33 @@ func (d *Day10) SolveProblem1() {
 	})
 	for regIndex, region := range d.regions {
 		for _, robot := range region.robots {
-			f := func(regIndex int, reg Region, r lib.Coord) func() {
-				return func() {
-					shelter := d.dijkstra(reg, r)
-					if shelter == nil {
-						panic("Oops, something went wrong! No path to target found!")
-					}
-					resChan <- struct {
-						regIndex int
-						dist     int
-					}{regIndex: regIndex, dist: shelter.dist}
-					// regSum += shelter.dist
-					// fmt.Printf("Reg: %d, Rob %d: Distance to shelter: %d\n", regI, robI, shelter.dist)
+			wg.Go(func() {
+				shelter := d.dijkstra(region, robot)
+				if shelter == nil {
+					panic("Oops, something went wrong! No path to target found!")
 				}
-			}(regIndex, region, robot)
-			wg.Go(f)
+				resChan <- struct {
+					regIndex int
+					dist     int
+				}{regIndex: regIndex, dist: shelter.dist}
+				// fmt.Printf("Reg: %d, Rob %d: Distance to shelter: %d\n", regI, robI, shelter.dist)
+			})
 		}
 	}
 	// collect result
-	wg2 := sync.WaitGroup{}
-	wg2.Go(func() {
-		sums := make([]int, len(d.regions))
-		for info := range resChan {
-			sums[info.regIndex] += info.dist
-		}
-		d.s1 = 1
-		for _, sum := range sums {
-			d.s1 *= sum
-		}
-	})
-	wg.Wait()
-	close(resChan)
-	wg2.Wait()
+	go func() {
+		wg.Wait()
+		close(resChan)
+	}()
+
+	sums := make([]int, len(d.regions))
+	for info := range resChan {
+		sums[info.regIndex] += info.dist
+	}
+	d.s1 = 1
+	for _, sum := range sums {
+		d.s1 *= sum
+	}
 }
 
 func (d *Day10) SolveProblem2() {
